@@ -83,18 +83,17 @@ def generate_random_ip_from_cidrs(cidrs):
 def test_ip(ip, check_api_url, timeout=5.0):
     start_time = time.time()
     try:
-        url = f"{check_api_url}?proxyip={ip}"
-        
-        resp = requests.get(url, timeout=timeout).json()
-        if resp.get("success") is True:
+        resp = requests.get(
+            f"{check_api_url}?ip={ip}",
+            headers={"Accept": "application/json"},
+            timeout=timeout,
+        ).json()
+        entry = resp[0] if isinstance(resp, list) and resp else {}
+        if entry.get("有效ProxyIP") is True:
             connect_time = int((time.time() - start_time) * 1000)
-            
-            # 提取数据中心 (dataCenter)、colo 或 country，优先用 dataCenter
-            colo = resp.get("dataCenter") or resp.get("colo") or resp.get("country") or "UNK"
-            
-            # 如果 API 返回了 latencyMs 或者 latency，优先用 API 测算的延迟，否则用整个请求的耗时
-            latency = resp.get("latencyMs") or resp.get("tcpDuration") or connect_time
-            
+            colo = entry.get("数据中心") or entry.get("出口国家") or "UNK"
+            m = re.search(r"[\d.]+", str(entry.get("响应时间", "")))
+            latency = int(float(m.group())) if m else connect_time
             return {"ip": ip, "latency": latency, "colo": colo}
     except Exception:
         pass
