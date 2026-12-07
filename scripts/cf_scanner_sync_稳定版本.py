@@ -80,7 +80,7 @@ def generate_random_ip_from_cidrs(cidrs):
             
     return "1.1.1.1" # 兜底返回，防止崩溃
 
-def test_ip(ip, check_api_url, timeout=5.0):
+def test_ip(ip, check_api_url, timeout=20):
     start_time = time.time()
     try:
         resp = requests.get(
