@@ -32,7 +32,7 @@ jobs:
           CF_TARGET_DOMAIN: ${{ secrets.CF_TARGET_DOMAIN }}
           CF_EMAIL: ${{ secrets.CF_EMAIL }}
           CHECK_API_URL: ${{ secrets.CHECK_API_URL }}
-        run: python scripts/cf_scanner_sync.py
+        run: python scripts/cf_scanner_sync_稳定版本.py
 
       - name: Commit and Push IP Log
         run: |
