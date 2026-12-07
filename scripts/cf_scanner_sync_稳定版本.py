@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 # 支持多个地区，用逗号隔开，例如 "SJC,LAX,HKG,FRA,NRT"
 # 💡 新手不知道有什么地区？可以直接填 "ALL"，系统会全区盲扫并自动创建所有能扫到的地区子域名！
 # ==========================================
-DEFAULT_REGIONS = "LAX"
+DEFAULT_REGIONS = "SJC"
 
 # 🌐 主域名终极大汇总同步开关
 # 设置为 "YES": 开启！将所有扫到的极品节点汇总推送到你的主域名（全球负载均衡）
@@ -80,20 +80,21 @@ def generate_random_ip_from_cidrs(cidrs):
             
     return "1.1.1.1" # 兜底返回，防止崩溃
 
-def test_ip(ip, check_api_url, timeout=20):
+def test_ip(ip, check_api_url, timeout=5.0):
     start_time = time.time()
     try:
-        resp = requests.get(
-            f"{check_api_url}?ip={ip}",
-            headers={"Accept": "application/json"},
-            timeout=timeout,
-        ).json()
-        entry = resp[0] if isinstance(resp, list) and resp else {}
-        if entry.get("有效ProxyIP") is True:
+        url = f"{check_api_url}?proxyip={ip}"
+        
+        resp = requests.get(url, timeout=timeout).json()
+        if resp.get("success") is True:
             connect_time = int((time.time() - start_time) * 1000)
-            colo = entry.get("数据中心") or entry.get("出口国家") or "UNK"
-            m = re.search(r"[\d.]+", str(entry.get("响应时间", "")))
-            latency = int(float(m.group())) if m else connect_time
+            
+            # 提取数据中心 (dataCenter)、colo 或 country，优先用 dataCenter
+            colo = resp.get("dataCenter") or resp.get("colo") or resp.get("country") or "UNK"
+            
+            # 如果 API 返回了 latencyMs 或者 latency，优先用 API 测算的延迟，否则用整个请求的耗时
+            latency = resp.get("latencyMs") or resp.get("tcpDuration") or connect_time
+            
             return {"ip": ip, "latency": latency, "colo": colo}
     except Exception:
         pass
@@ -220,7 +221,7 @@ def main():
         return False
         
     def process_ips(ips_to_test):
-        with concurrent.futures.ThreadPoolExecutor(max_workers=20) as executor:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=50) as executor:
             futures = {executor.submit(test_ip, ip, check_api_url): ip for ip in ips_to_test}
             for future in concurrent.futures.as_completed(futures):
                 result = future.result()
